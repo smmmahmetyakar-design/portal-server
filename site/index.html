@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UMH Ofis Sunucusu</title>
+<style>
+  :root{
+    --bg:#f4f1ea; --kart:#fffdf8; --cizgi:#e4ddd0; --yazi:#2b2722; --soluk:#7a7166;
+    --vurgu:#7a5c2e; --acik:#2f8a4c; --kapali:#b9b2a6; --uyari:#c0632b;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#1c1a17; --kart:#25221e; --cizgi:#3a352e; --yazi:#ece6dc; --soluk:#a39a8d;
+           --vurgu:#d2a868; --acik:#5cc27c; --kapali:#5a544b; --uyari:#e08a52; }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--yazi);
+       font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  .kap{max-width:1100px;margin:0 auto;padding:28px 16px 48px}
+  header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:22px}
+  h1{margin:0;font-size:22px;letter-spacing:.2px}
+  .alt{color:var(--soluk);font-size:13px}
+  .ozet{font-size:13px;color:var(--soluk)}
+  .ozet b{color:var(--yazi)}
+  h2{font-size:12px;text-transform:uppercase;letter-spacing:1.2px;color:var(--vurgu);
+     margin:26px 0 10px;font-weight:700}
+  .izgara{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+  a.kart{display:block;text-decoration:none;color:inherit;background:var(--kart);
+         border:1px solid var(--cizgi);border-radius:10px;padding:14px 14px 12px;
+         transition:border-color .15s, transform .15s}
+  a.kart:hover{border-color:var(--vurgu);transform:translateY(-1px)}
+  .ust{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .ad{font-weight:650}
+  .port{font:12px ui-monospace,Consolas,monospace;color:var(--soluk);
+        border:1px solid var(--cizgi);border-radius:6px;padding:1px 6px}
+  .acikla{color:var(--soluk);font-size:13px;margin-top:6px;min-height:36px}
+  .durum{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--soluk);margin-top:8px}
+  .nokta{width:9px;height:9px;border-radius:50%;background:var(--kapali)}
+  .nokta.acik{background:var(--acik)}
+  .nokta.kapali{background:var(--uyari)}
+  .bilgi{margin-top:30px;background:var(--kart);border:1px solid var(--cizgi);border-radius:10px;
+         padding:14px 16px;font-size:13px;color:var(--soluk)}
+  .bilgi code{font:12px ui-monospace,Consolas,monospace;color:var(--yazi)}
+  .bilgi table{border-collapse:collapse;margin-top:6px}
+  .bilgi td{padding:3px 14px 3px 0;vertical-align:top}
+</style>
+</head>
+<body>
+<div class="kap">
+  <header>
+    <div>
+      <h1>UMH Ofis Sunucusu</h1>
+      <div class="alt">umhserver · dahili araçlar</div>
+    </div>
+    <div class="ozet" id="ozet">Kontrol ediliyor…</div>
+  </header>
+  <div id="gruplar"></div>
+
+  <div class="bilgi">
+    <b>Dosya paylaşımları</b> (Gezgin adres çubuğuna yaz)
+    <table>
+      <tr><td>Z:</td><td><code>\\192.168.0.10\firmalar</code></td></tr>
+      <tr><td>Y:</td><td><code>\\192.168.0.10\onedrive</code></td></tr>
+      <tr><td>X:</td><td><code>\\192.168.0.10\share</code> — taramalar <code>X:\tarama</code></td></tr>
+      <tr><td>W:</td><td><code>\\192.168.0.10\wd</code></td></tr>
+    </table>
+    <div style="margin-top:14px"><b>Kısa komutlar</b> (önce <code>ssh ahmet@umhserver</code>)</div>
+    <table>
+      <tr><td><code>durum</code></td><td>Sunucu sağlığı: internet, diskler, sıcaklık, VM, araçlar, yedek</td></tr>
+      <tr><td><code>win</code></td><td>Sunucu ekranında Windows (sunucu başındayken)</td></tr>
+      <tr><td><code>tara</code> / <code>tarapdf</code></td><td>Canon'dan tarama → <code>X:\tarama</code> (JPG / ADF'den PDF)</td></tr>
+      <tr><td><code>cd /srv/apps/&lt;araç&gt; &amp;&amp; bash guncelle.sh</code></td><td>Aracı GitHub'dan güncelle</td></tr>
+      <tr><td><code>sudo virsh shutdown win-ofis</code></td><td>Windows VM'i düzgün kapat</td></tr>
+      <tr><td><code>sudo reboot</code></td><td>Sunucuyu yeniden başlat (önce VM'i kapat)</td></tr>
+      <tr><td><code>umh-ac</code></td><td>dellserver'dan sunucuyu uyandır</td></tr>
+    </table>
+  </div>
+</div>
+
+<script>
+// ---- ARAÇ LİSTESİ: yeni araç eklemek için buraya bir satır ekle ----
+const GRUPLAR = [
+  ["Muhasebe araçları", [
+    {ad:"Masraf Fişi",            port:8090, acikla:"Masraf belgelerinden fiş; yurtiçi / döviz"},
+    {ad:"Fiş Aktarım Aracı",      port:8091, acikla:"Banka dökümü, fatura, çek listesi → muhasebe fişi"},
+    {ad:"Fiş Aracı (Yunus Varlık)",port:8092, acikla:"Banka / kart / fatura → Excel + Logo XML"},
+    {ad:"Fiş PDF Aktarım",        port:8093, acikla:"Fiş fotoğrafı / PDF → CSV"},
+    {ad:"KDV Karşılaştırma",      port:8094, acikla:"KDV karşılaştırma otomasyonu"},
+    {ad:"Defter Fişleri",         port:8096, acikla:"Fiş fotoğrafı / PDF → defter fişi CSV / Excel"},
+    {ad:"Fatura Aktarım (Stok)",  port:8097, acikla:"PDF / XML fatura → Excel, stok takibi"},
+    {ad:"Muavin – Entegratör",    port:8098, acikla:"Muavin ve entegratör listesi karşılaştırma"},
+    {ad:"Bilanço ve Gelir Tablosu",port:8099, acikla:"Mizandan bilanço ve gelir tablosu"},
+    {ad:"İhracat Evrakı",         port:8110, acikla:"Alış faturaları → commercial invoice, packing list"},
+  ]],
+  ["Yapay zekâ", [
+    {ad:"Open WebUI",   port:3000, acikla:"Yerel yapay zekâ sohbeti, belgeler, araçlar"},
+    {ad:"AnythingLLM",  port:3001, acikla:"Belgelerle sohbet (çalışma alanları)"},
+    {ad:"Avatar",       port:8095, acikla:"Konuşan muhasebe asistanı"},
+    {ad:"Yerel YZ otomasyon", port:9010, acikla:"Yerel yapay zekâ otomasyon portu"},
+  ]],
+  ["Sunucu ve Windows", [
+    {ad:"Windows (Guacamole)", port:8080, yol:"/guacamole/", acikla:"Windows VM'e tarayıcıdan bağlan"},
+    {ad:"Cockpit",             port:9090, https:true, acikla:"Sunucu yönetim paneli", kontrolYok:true},
+    {ad:"Kod Editörü (code-server)", port:8888, acikla:"Tarayıcıdan sunucudaki dosyaları ve kodu düzenle"},
+  ]],
+  ["Rehberler", [
+    {ad:"Kurulum Rehberi", etiket:"claude.ai", adres:"https://claude.ai/artifact/Xs4ypxAaxS6KUN8kYU52Qc",
+     acikla:"Sunucunun tüm kurulumu, komutlar, çözülen sorunlar", kontrolYok:true, durumYazi:"Claude hesabıyla açılır"},
+    {ad:"Excel Rehber", etiket:"xlsx", adres:"/umhserver_rehber.xlsx",
+     acikla:"Adresler, otomasyonlar, kısa komutlar, sunucu bilgileri", kontrolYok:true, durumYazi:"indir"},
+  ]],
+];
+// -------------------------------------------------------------------
+
+const host = location.hostname || "umhserver";
+const kok = document.getElementById("gruplar");
+const kontroller = [];
+
+for (const [baslik, araclar] of GRUPLAR) {
+  const h = document.createElement("h2"); h.textContent = baslik; kok.appendChild(h);
+  const iz = document.createElement("div"); iz.className = "izgara"; kok.appendChild(iz);
+  for (const a of araclar) {
+    const url = a.adres || `${a.https ? "https" : "http"}://${host}:${a.port}${a.yol || "/"}`;
+    const k = document.createElement("a");
+    k.className = "kart"; k.href = url; k.target = "_blank"; k.rel = "noopener";
+    k.innerHTML = `<div class="ust"><span class="ad"></span><span class="port">${a.etiket || a.port}</span></div>
+      <div class="acikla"></div>
+      <div class="durum"><span class="nokta"></span><span class="dt">${a.kontrolYok ? (a.durumYazi || "durum kontrol edilmiyor") : "kontrol ediliyor…"}</span></div>`;
+    k.querySelector(".ad").textContent = a.ad;
+    k.querySelector(".acikla").textContent = a.acikla || "";
+    iz.appendChild(k);
+    if (!a.kontrolYok) kontroller.push({a, url, k});
+  }
+}
+
+async function yokla({url, k}) {
+  const n = k.querySelector(".nokta"), t = k.querySelector(".dt");
+  const ctl = new AbortController(); const zs = setTimeout(() => ctl.abort(), 4000);
+  try {
+    await fetch(url, {mode:"no-cors", cache:"no-store", signal:ctl.signal});
+    n.className = "nokta acik"; t.textContent = "çalışıyor"; return true;
+  } catch { n.className = "nokta kapali"; t.textContent = "ulaşılamıyor"; return false; }
+  finally { clearTimeout(zs); }
+}
+
+async function hepsi() {
+  const s = await Promise.all(kontroller.map(yokla));
+  const acik = s.filter(Boolean).length;
+  document.getElementById("ozet").innerHTML =
+    `<b>${acik}</b> / ${s.length} araç çalışıyor · ${new Date().toLocaleTimeString("tr-TR",{hour:"2-digit",minute:"2-digit"})}`;
+}
+hepsi(); setInterval(hepsi, 60000);
+</script>
+</body>
+</html>
